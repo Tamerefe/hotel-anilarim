@@ -312,11 +312,15 @@ export function drawScene(windows: Windows, sign: string): HTMLCanvasElement {
 }
 
 /** The hotel on its own, for the summary on the page. */
-export function drawHotelSprite(windows: Windows, sign: string): string {
+export function hotelCanvas(windows: Windows, sign: string) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 134, height: 176 });
   const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
+  if (!ctx) return canvas;
   ctx.translate(-80, -34);
   hotel(ctx, windows, sign, false);
-  return canvas.toDataURL();
+  return canvas;
+}
+
+export function drawHotelSprite(windows: Windows, sign: string): string {
+  return hotelCanvas(windows, sign).toDataURL();
 }

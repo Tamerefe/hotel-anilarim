@@ -1,3 +1,4 @@
+import { describeCard } from './card';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from './i18n';
 import {
@@ -15,7 +16,7 @@ const user = {
 };
 const details = {
   badges: Array.from({ length: 7 }, (_, i) => ({ code: `B${i}`, name: `Badge ${i}` })),
-  friends: [{ name: 'a' }, { name: 'b' }],
+  friends: [{ name: 'b' }, { name: 'a' }],
   groups: [],
   rooms: [
     { name: 'Newer', creationTime: '2016-01-01T00:00:00.000+00:00', rating: 9, maximumVisitors: 25, thumbnailUrl: 'https://x/t.png' },
@@ -75,6 +76,7 @@ describe('toProfile', () => {
     const profile = toProfile('com.tr', user, details);
     expect(profile.counts).toEqual({ badges: 7, friends: 2, groups: 0, rooms: 2 });
     expect(profile.oldestRoom).toEqual({ name: 'Older', year: 2014 });
+    expect(profile.friends.map((friend) => friend.name)).toEqual(['a', 'b']);
     expect(profile.allBadges).toHaveLength(7);
     expect(profile.rooms.map((room) => room.name)).toEqual(['Newer', 'Older']);
     expect(profile.badges.map((badge) => badge.code)).toEqual(['B0', 'B1', 'B2', 'B3', 'B4']);
@@ -108,9 +110,9 @@ describe('activity', () => {
   });
 
   it('leaves out cards without data', () => {
-    expect(cardsFor(SAMPLE)).toEqual(['hotel', 'stay', 'type', 'room']);
+    expect(cardsFor(SAMPLE)).toEqual(['hotel', 'stay', 'type', 'social']);
     expect(cardsFor(toProfile('com', user, null, activity))).toEqual(['hotel']);
-    expect(cardsFor(toProfile('com', user, details, toActivity([], [])))).toEqual(['hotel', 'room']);
+    expect(cardsFor(toProfile('com', user, details, toActivity([], [])))).toEqual(['hotel', 'social']);
   });
 });
 
@@ -132,7 +134,7 @@ describe('lookUp', () => {
     stubApi({ achievements: reply(503, { error: 'maintenance' }), catalogue: reply(200, catalogue) });
     const profile = await lookUp('com.tr', 'frank', signal());
     expect(profile.activity).toBeNull();
-    expect(cardsFor(profile)).toEqual(['hotel', 'room']);
+    expect(cardsFor(profile)).toEqual(['hotel', 'social']);
   });
 
   it('does not ask for the details of a private profile', async () => {
@@ -180,4 +182,14 @@ it('uses the right English plural', () => {
   expect([0, 1, 2].map(MESSAGES.en.card.years)).toEqual([
     'First year in the hotel', '1 year in the hotel', '2 years in the hotel',
   ]);
+});
+
+it('keeps personal room names out of all card descriptions', () => {
+  for (const language of ['tr', 'en'] as const) {
+    for (const kind of cardsFor(SAMPLE)) {
+      const description = describeCard(kind, SAMPLE, MESSAGES[language], language);
+      for (const room of SAMPLE.rooms) expect(description).not.toContain(room.name);
+    }
+  }
+  expect(cardsFor({ ...SAMPLE, rooms: [], topRoom: null })).toContain('social');
 });

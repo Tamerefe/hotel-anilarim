@@ -15,6 +15,12 @@ export interface Room {
   thumbnail: string;
 }
 
+export interface Friend {
+  name: string;
+  motto: string;
+  figure: string;
+}
+
 export interface Profile {
   hotel: Hotel;
   name: string;
@@ -27,6 +33,8 @@ export interface Profile {
   oldestRoom: { name: string; year: number } | null;
   topRoom: Room | null;
   allBadges: Badge[];
+  /** In alphabetical order. */
+  friends: Friend[];
   /** Public rooms, most liked first. */
   rooms: Room[];
   /** Missing when the profile is private or the achievements could not be read. */
@@ -50,7 +58,7 @@ export interface Activity {
   progress: Record<PlayerType, number>;
 }
 
-export const CARDS = ['hotel', 'stay', 'type', 'room'] as const;
+export const CARDS = ['hotel', 'stay', 'type', 'social'] as const;
 export type CardKind = (typeof CARDS)[number];
 
 export type LookupErrorCode = 'not_found' | 'busy' | 'network';
@@ -191,9 +199,15 @@ export function cardsFor(profile: Profile): CardKind[] {
   return CARDS.filter((card) => {
     if (card === 'stay') return (profile.activity?.minutes.value ?? 0) > 0;
     if (card === 'type') return profile.activity !== null && playerType(profile.activity) !== null;
-    return card === 'hotel' || profile.topRoom !== null;
+    return card === 'hotel' || profile.counts !== null;
   });
 }
+
+const toFriends = (friends: Json[]): Friend[] =>
+  friends
+    .map((friend) => ({ name: text(friend.name), motto: text(friend.motto), figure: text(friend.figureString) }))
+    .filter((friend) => friend.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
 
 export function toProfile(
   hotel: Hotel, user: Json, details: Json | null, activity: Activity | null = null,
@@ -216,6 +230,7 @@ export function toProfile(
       groups: list(details.groups).length,
       rooms: list(details.rooms).length,
     },
+    friends: toFriends(list(details?.friends)),
     oldestRoom: findOldestRoom(list(details?.rooms)),
     topRoom: topRoom && topRoom.likes > 0 ? topRoom : null,
     rooms,
@@ -264,6 +279,13 @@ export async function lookUp(hotel: Hotel, name: string, signal: AbortSignal): P
   return toProfile(hotel, user, isObject(details) ? details : null, activity);
 }
 
+export const headUrl = (hotel: Hotel, figure: string) =>
+  `https://www.habbo.${hotel}/habbo-imaging/avatarimage?${new URLSearchParams({
+    figure, size: 'm', headonly: '1', direction: '2', head_direction: '2', gesture: 'sml',
+  })}`;
+
+export const privacySettingsUrl = (hotel: Hotel) => `https://www.habbo.${hotel}/settings/privacy`;
+
 export const avatarUrl = ({ hotel, figure }: Pick<Profile, 'hotel' | 'figure'>) =>
   `https://www.habbo.${hotel}/habbo-imaging/avatarimage?${new URLSearchParams({
     figure,
@@ -310,6 +332,11 @@ export const SAMPLE: Profile = {
   rooms: [
     { name: 'Çatı Katı Kafe', year: 2013, likes: 428, capacity: 50, thumbnail: '' },
     { name: 'Havuz Başı', year: 2016, likes: 73, capacity: 25, thumbnail: '' },
+  ],
+  friends: [
+    { name: 'BahçeCücesi', motto: 'Örnek arkadaş', figure: 'hr-100-42.hd-180-2.ch-215-73.lg-275-64.sh-295-91' },
+    { name: 'GeceVardiyası', motto: 'Örnek arkadaş', figure: 'hr-515-33.hd-600-1.ch-635-70.lg-716-66.sh-735-68' },
+    { name: 'PikselUsta', motto: 'Örnek arkadaş', figure: 'hr-828-61.hd-180-3.ch-255-92.lg-280-110.sh-305-62' },
   ],
   counts: { badges: 148, friends: 63, groups: 12, rooms: 9 },
   oldestRoom: { name: 'Çatı Katı Kafe', year: 2013 },
